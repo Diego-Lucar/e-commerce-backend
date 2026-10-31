@@ -44,19 +44,19 @@ INSERT INTO talla (id, name, type) VALUES
     (11, '40', 'NUMERICA'),
     (12, '41', 'NUMERICA');
 
-INSERT INTO products (id, name, description, size_chart_url, price, sub_category_id) VALUES
-    (1, 'Camiseta basica de algodon', 'Camiseta de algodon peinado con corte regular.', 'https://example.com/size-charts/tshirts', 39.90, 1),
-    (2, 'Blusa satinada', 'Blusa de manga larga con acabado satinado.', 'https://example.com/size-charts/blouses', 79.90, 2),
-    (3, 'Pantalon cargo urbano', 'Pantalon cargo de corte recto con bolsillos laterales.', 'https://example.com/size-charts/pants', 119.90, 3),
-    (4, 'Vestido midi floral', 'Vestido midi ligero con estampado floral.', 'https://example.com/size-charts/dresses', 129.90, 4),
-    (5, 'Polo pique clasico', 'Polo pique de manga corta con cuello y botones.', 'https://example.com/size-charts/polos', 69.90, 5),
-    (6, 'Camisa de lino', 'Camisa de lino de manga larga y corte regular.', 'https://example.com/size-charts/shirts', 99.90, 6),
-    (7, 'Jean recto clasico', 'Jean de denim con corte recto y cinco bolsillos.', 'https://example.com/size-charts/jeans', 139.90, 7),
-    (8, 'Casaca cortaviento', 'Casaca ligera impermeable para uso diario.', 'https://example.com/size-charts/jackets', 149.90, 8),
-    (9, 'Zapatillas urbanas', 'Zapatillas casuales con suela de goma.', 'https://example.com/size-charts/shoes', 179.90, 9),
-    (10, 'Sandalias de tiras', 'Sandalias comodas con tiras ajustables.', 'https://example.com/size-charts/sandals', 89.90, 10),
-    (11, 'Bolso tote de lona', 'Bolso tote amplio de lona resistente.', NULL, 74.90, 11),
-    (12, 'Gorra de algodon', 'Gorra ajustable de algodon con visera curva.', NULL, 44.90, 12);
+INSERT INTO products (id, name, description, price, category_id, sub_category_id) VALUES
+    (1, 'Camiseta basica de algodon', 'Camiseta de algodon peinado con corte regular.', 39.90, 1, 1),
+    (2, 'Blusa satinada', 'Blusa de manga larga con acabado satinado.', 79.90, 1, 2),
+    (3, 'Pantalon cargo urbano', 'Pantalon cargo de corte recto con bolsillos laterales.', 119.90, 1, 3),
+    (4, 'Vestido midi floral', 'Vestido midi ligero con estampado floral.', 129.90, 1, 4),
+    (5, 'Polo pique clasico', 'Polo pique de manga corta con cuello y botones.', 69.90, 2, 5),
+    (6, 'Camisa de lino', 'Camisa de lino de manga larga y corte regular.', 99.90, 2, 6),
+    (7, 'Jean recto clasico', 'Jean de denim con corte recto y cinco bolsillos.', 139.90, 2, 7),
+    (8, 'Casaca cortaviento', 'Casaca ligera impermeable para uso diario.', 149.90, 2, 8),
+    (9, 'Zapatillas urbanas', 'Zapatillas casuales con suela de goma.', 179.90, 3, 9),
+    (10, 'Sandalias de tiras', 'Sandalias comodas con tiras ajustables.', 89.90, 3, 10),
+    (11, 'Bolso tote de lona', 'Bolso tote amplio de lona resistente.', 74.90, 4, 11),
+    (12, 'Gorra de algodon', 'Gorra ajustable de algodon con visera curva.', 44.90, 4, 12);
 
 INSERT INTO product_variant
     (id, product_id, color_id, talla_id, stock, reserved_stock, version, min_stock)
