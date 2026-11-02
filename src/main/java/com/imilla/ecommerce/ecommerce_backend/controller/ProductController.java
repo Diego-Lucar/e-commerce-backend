@@ -2,6 +2,11 @@ package com.imilla.ecommerce.ecommerce_backend.controller;
 
 import java.util.List;
 
+import com.imilla.ecommerce.ecommerce_backend.dto.response.ProductDetailsResponseDTO;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -36,9 +41,19 @@ public class ProductController {
 
   // consulta
   @GetMapping
-  public ResponseEntity<List<ProductResponseDTO>> getAll() {
-    List<ProductResponseDTO> response = productService.getAll();
+  public ResponseEntity<Page<ProductResponseDTO>> getAll(@PageableDefault(
+          page = 0 ,
+          size = 5,
+          sort = "name",
+          direction = Sort.Direction.ASC
+  ) Pageable pageable) {
+    Page<ProductResponseDTO> response = productService.getAll(pageable);
     return ResponseEntity.ok(response); // 200 OK
+  }
+  @GetMapping("/{productId}/detail")
+  public ResponseEntity<ProductDetailsResponseDTO> getDetailById(@PathVariable Integer productId){
+    ProductDetailsResponseDTO response = productService.getDetailById(productId);
+    return ResponseEntity.ok(response);
   }
 
   @GetMapping("/{id}")
