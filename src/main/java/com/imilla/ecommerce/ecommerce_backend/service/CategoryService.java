@@ -1,5 +1,6 @@
 package com.imilla.ecommerce.ecommerce_backend.service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -59,8 +60,7 @@ public class CategoryService {
   @Transactional(readOnly = true)
   public CategoryWithSubCategoriesResponseDTO findById(Integer id) {
 
-    Category category = categoryRepository.findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("Categoría no encontrada"));
+    Category category = findCategoryOrException(id);
 
     return toDetailedResponse(category);
   }
@@ -70,21 +70,24 @@ public class CategoryService {
       Integer id,
       CategoryWithSubCategoriesRequestDTO request) {
 
-    Category category = categoryRepository.findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("Categoría no encontrada"));
-
+    Category category = findCategoryOrException(id);
     category.setName(request.name().trim());
 
-    return toDetailedResponse(categoryRepository.save(category));
+    return  toDetailedResponse(categoryRepository.save(category));
   }
 
   @Transactional
   public void delete(Integer id) {
 
-    var category = categoryRepository.findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("Categoría no encontrada"));
+    var category = findCategoryOrException(id);
 
     categoryRepository.delete(category);
+  }
+
+  private Category findCategoryOrException(Integer id){
+    return categoryRepository.findById(id).orElseThrow(
+            () -> new ResourceNotFoundException("Categoria no encontrada con el id: "+id)
+    );
   }
 
   /**

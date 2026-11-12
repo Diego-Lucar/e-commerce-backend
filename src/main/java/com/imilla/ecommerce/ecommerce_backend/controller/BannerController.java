@@ -34,9 +34,16 @@ public class BannerController {
 
   @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   public ResponseEntity<BannerResponseDTO> create(@Valid @ModelAttribute BannerRequestDTO request) {
-    BannerResponseDTO response = bannerService.create(request);
+    BannerResponseDTO response = bannerService.upload(request);
     return ResponseEntity.status(HttpStatus.CREATED).body(response);
   }
+
+
+  //@PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+  /*public ResponseEntity<BannerResponseDTO> create(@Valid @ModelAttribute BannerRequestDTO request) {
+    BannerResponseDTO response = bannerService.create(request);
+    return ResponseEntity.status(HttpStatus.CREATED).body(response);
+  }*/
 
   @GetMapping
   public ResponseEntity<List<BannerResponseDTO>> getAll() {
@@ -58,8 +65,8 @@ public class BannerController {
   }
 
   @PatchMapping("/{id}/active")
-  public ResponseEntity<BannerResponseDTO> updateActive(@PathVariable() Integer id,
-      @RequestParam() boolean active) {
+  public ResponseEntity<BannerResponseDTO> updateActive(@PathVariable("id") Integer id,
+      @RequestParam("active") boolean active) {
     BannerResponseDTO response = bannerService.updateActive(id, active);
     return ResponseEntity.ok(response);
   }
