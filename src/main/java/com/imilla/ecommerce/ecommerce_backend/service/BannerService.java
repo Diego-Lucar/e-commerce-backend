@@ -1,9 +1,15 @@
 package com.imilla.ecommerce.ecommerce_backend.service;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
+import com.cloudinary.Cloudinary;
+import com.cloudinary.utils.ObjectUtils;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -15,104 +21,135 @@ import com.imilla.ecommerce.ecommerce_backend.exception.ResourceNotFoundExceptio
 import com.imilla.ecommerce.ecommerce_backend.repository.BannerRepository;
 
 @Service
+@RequiredArgsConstructor
 public class BannerService {
 
-  private final BannerRepository bannerRepository;
+    private final BannerRepository bannerRepository;
+    private final Cloudinary cloudinary;
 
-  public BannerService(BannerRepository bannerRepository) {
-    this.bannerRepository = bannerRepository;
-  }
+    @Transactional
+    public BannerResponseDTO upload(BannerRequestDTO request) {
 
-  public BannerResponseDTO create(BannerRequestDTO request) {
-    MultipartFile file = request.file();
-    if (file == null || file.isEmpty()) {
-      throw new IllegalArgumentException("La imagen del banner es obligatorio y no puede estar vacia");
+        if (request == null || request.file() == null || request.file().isEmpty()) {
+            throw new IllegalArgumentException("La imagen del banner es obligatoria y no puede estar vacía");
+        }
+
+        MultipartFile file = request.file();
+
+        List<String> extensions = Arrays.asList("jpg", "jpeg", "png", "webp");
+        String originalFilename = file.getOriginalFilename();
+        int lastDot = originalFilename == null ? -1 : originalFilename.lastIndexOf('.');
+        String extension = lastDot < 0
+                ? ""
+                : originalFilename.substring(lastDot + 1).toLowerCase(Locale.ROOT);
+
+        if (!extensions.contains(extension)) {
+            throw new IllegalArgumentException("Extension no permitida");
+        }
+
+        try {
+            Map<String, Object> resultUpload = cloudinary.uploader().upload(
+                    file.getBytes(),
+                    ObjectUtils.asMap("folder", "library", "resource_type", "image"));
+            Object secureUrl = resultUpload.get("secure_url");
+            if (secureUrl == null) {
+                throw new IllegalStateException("Cloudinary no devolvio la URL de la imagen");
+            }
+
+            Banner banner = new Banner();
+            banner.setContentType(file.getContentType() == null
+                    ? "image/" + ("jpg".equals(extension) || "jpeg".equals(extension) ? "jpeg" : extension)
+                    : file.getContentType());
+            banner.setBanner(secureUrl.toString());
+            banner.setActive(true);
+            Banner savedBanner = bannerRepository.save(banner);
+            return toResponse(savedBanner);
+        } catch (IOException e) {
+            throw new IllegalStateException("No se pudo leer la imagen del banner", e);
+        }
     }
 
-    String contentType = file.getContentType();
-    if (contentType == null || (!"image/jpeg".equals(contentType) && !"image/png".equals(contentType))) {
-      throw new IllegalArgumentException("Solo se permiten imagenes JPG o PNG");
-
+    @Transactional(readOnly = true)
+    public List<BannerResponseDTO> getAll() {
+        List<Banner> banners = bannerRepository.findAll();
+        return banners.stream().map(this::toResponse).toList();
     }
 
-    try {
-      byte[] bytes = file.getBytes();
-      String base64 = Base64.getEncoder().encodeToString(bytes);
-      var banner = new Banner();
-      banner.setBanner(base64);
-      banner.setContentType(contentType);
-      banner.setActive(true);
-      Banner savedBanner = bannerRepository.save(banner);
-      return toResponse(savedBanner);
-    } catch (IOException e) {
-      throw new IllegalStateException("No se pudo leer la imagen del banner", e);
-    }
-  }
-
-  @Transactional(readOnly = true)
-  public List<BannerResponseDTO> getAll() {
-    List<Banner> banners = bannerRepository.findAll();
-    return banners.stream().map(this::toResponse).toList();
-  }
-
-  @Transactional(readOnly = true)
-  public BannerResponseDTO getById(Integer id) {
-    Banner banner = bannerRepository.findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("La imagen no fue encontrada"));
-    return toResponse(banner);
-  }
-
-  @Transactional
-  public BannerResponseDTO update(Integer id, BannerRequestDTO request) {
-    Banner banner = bannerRepository.findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("La imagen no fue encontrada"));
-
-    MultipartFile file = request.file();
-    if (file == null || file.isEmpty()) {
-      throw new IllegalArgumentException("El archivo de imagen del banner es obligatorio y no puede estar vacio");
+    @Transactional(readOnly = true)
+    public BannerResponseDTO getById(Integer id) {
+        Banner banner = findOrException(id);
+        return toResponse(banner);
     }
 
-    String contentType = file.getContentType();
-    if (contentType == null || (!"image/jpeg".equals(contentType) && !"image/png".equals(contentType))) {
-      throw new IllegalArgumentException("Solo se permiten imagenes JPG o PNG");
+    @Transactional
+    public BannerResponseDTO update(Integer id, BannerRequestDTO request) {
+        Banner banner = findOrException(id);
+        if (request == null || request.file() == null || request.file().isEmpty()) {
+            throw new IllegalArgumentException("La imagen del banner es obligatoria y no puede estar vacía");
+        }
+
+        MultipartFile file = request.file();
+        String originalFilename = file.getOriginalFilename();
+        int lastDot = originalFilename == null ? -1 : originalFilename.lastIndexOf('.');
+        String extension = lastDot < 0
+                ? ""
+                : originalFilename.substring(lastDot + 1).toLowerCase(Locale.ROOT);
+
+        if (!Arrays.asList("jpg", "jpeg", "png", "webp").contains(extension)) {
+            throw new IllegalArgumentException("Extension no permitida");
+        }
+
+        try {
+            Map<String, Object> resultUpload = cloudinary.uploader().upload(
+                    file.getBytes(),
+                    ObjectUtils.asMap("folder", "library", "resource_type", "image"));
+            Object secureUrl = resultUpload.get("secure_url");
+            if (secureUrl == null) {
+                throw new IllegalStateException("Cloudinary no devolvio la URL de la imagen");
+            }
+
+            String contentType = file.getContentType();
+            banner.setBanner(secureUrl.toString());
+            banner.setContentType(contentType == null
+                    ? "image/" + ("jpg".equals(extension) || "jpeg".equals(extension) ? "jpeg" : extension)
+                    : contentType);
+            Banner savedBanner = bannerRepository.save(banner);
+            return toResponse(savedBanner);
+        } catch (IOException e) {
+            throw new IllegalStateException("No se pudo leer el archivo de la imagen del banner", e);
+        }
     }
 
-    try {
-      byte[] bytes = file.getBytes();
-      String base64 = Base64.getEncoder().encodeToString(bytes);
-      banner.setBanner(base64);
-      banner.setContentType(contentType);
-      Banner savedBanner = bannerRepository.save(banner);
-      return toResponse(savedBanner);
-    } catch (IOException e) {
-      throw new IllegalStateException("No se pudo leer el archivo de la imagen del banner", e);
+    // Busca el banner por id para cambiar su estado
+    @Transactional
+    public BannerResponseDTO updateActive(Integer id, boolean active) {
+        Banner banner = findOrException(id);
+        banner.setActive(active);
+        Banner savedBanner = bannerRepository.save(banner);
+        return toResponse(savedBanner);
     }
-  }
 
-  // Busca el banner por id para cambiar su estado
-  @Transactional
-  public BannerResponseDTO updateActive(Integer id, boolean active) {
-    Banner banner = bannerRepository.findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("El banner no fue encontrado"));
-    banner.setActive(active);
-    Banner savedBanner = bannerRepository.save(banner);
-    return toResponse(savedBanner);
-  }
+    @Transactional
+    public void delete(Integer id) {
+        Banner banner = findOrException(id);
+        bannerRepository.delete(banner);
+    }
 
-  @Transactional
-  public void delete(Integer id) {
-    Banner banner = bannerRepository.findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("La imagen no fue encontrada"));
-    bannerRepository.delete(banner);
-  }
+    //METODOS AUXILIARES
 
-  private BannerResponseDTO toResponse(Banner banner) {
-    return new BannerResponseDTO(
-        banner.getId(),
-        banner.getBanner(),
-        banner.getContentType(),
-        banner.getActive());
+    private Banner findOrException(Integer id){
+      return bannerRepository.findById(id).orElseThrow(
+              () -> new ResourceNotFoundException("banner no encontrado")
+      );
+    }
 
-  }
+    private BannerResponseDTO toResponse(Banner banner) {
+        return new BannerResponseDTO(
+                banner.getId(),
+                banner.getBanner(),
+                banner.getContentType(),
+                banner.getActive());
+
+    }
 
 }
