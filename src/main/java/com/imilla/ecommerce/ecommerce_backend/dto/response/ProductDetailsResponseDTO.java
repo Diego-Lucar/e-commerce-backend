@@ -10,7 +10,8 @@ public record ProductDetailsResponseDTO(
         BigDecimal price,
         CategoryInfo category,
         SubCategoryInfo subCategory,
-        List<ProductVariantResponseDTO> variants
+        List<ProductVariantResponseDTO> variants,
+        List<String> images
 ) {
     public record CategoryInfo(
             Integer id,

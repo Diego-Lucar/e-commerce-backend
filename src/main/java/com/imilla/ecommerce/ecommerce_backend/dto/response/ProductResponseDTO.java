@@ -1,6 +1,7 @@
 package com.imilla.ecommerce.ecommerce_backend.dto.response;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public record ProductResponseDTO(
     Integer id,
@@ -8,7 +9,8 @@ public record ProductResponseDTO(
     String description,
     BigDecimal price,
     subCategoryInfo subCategory,
-    categoryInfo categoryInfo
+    categoryInfo categoryInfo,
+    List<String> images
 
 ) {
     public record subCategoryInfo(

@@ -1,5 +1,7 @@
 package com.imilla.ecommerce.ecommerce_backend.service;
 
+import java.io.IOException;
+import java.util.Base64;
 import java.util.List;
 
 import com.imilla.ecommerce.ecommerce_backend.dto.response.ProductDetailsResponseDTO;
@@ -13,12 +15,15 @@ import com.imilla.ecommerce.ecommerce_backend.dto.request.ProductRequestDTO;
 import com.imilla.ecommerce.ecommerce_backend.dto.response.ProductResponseDTO;
 import com.imilla.ecommerce.ecommerce_backend.entity.Category;
 import com.imilla.ecommerce.ecommerce_backend.entity.Product;
+import com.imilla.ecommerce.ecommerce_backend.entity.Image;
 import com.imilla.ecommerce.ecommerce_backend.entity.SubCategory;
 import com.imilla.ecommerce.ecommerce_backend.exception.ResourceNotFoundException;
 import com.imilla.ecommerce.ecommerce_backend.repository.CategoryRepository;
 import com.imilla.ecommerce.ecommerce_backend.repository.ProductRepository;
+import com.imilla.ecommerce.ecommerce_backend.repository.ImageRepository;
 import com.imilla.ecommerce.ecommerce_backend.repository.SubCategoryRepository;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 
 /**
@@ -29,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProductService {
 
     private final ProductRepository productRepository;
+    private final ImageRepository imageRepository;
     private final SubCategoryRepository subCategoryRepository;
     private final CategoryRepository categoryRepository;
     private final ProductVariantService variantService;
@@ -47,7 +53,11 @@ public class ProductService {
 
         var p = new Product();
         setAttributes(p, category, subCategory, request);
-        return toResponse(productRepository.save(p));
+        Product savedProduct = productRepository.save(p);
+        for (MultipartFile file : request.images()) {
+            saveImage(savedProduct, file);
+        }
+        return toResponse(savedProduct);
     }
 
     /**
@@ -99,7 +109,10 @@ public class ProductService {
                                 product.getSubCategory().getName()
                         )
                         : null,
-                variants
+                variants,
+                product.getImages().stream()
+                                    .map(Image::getImagen)
+                                    .toList()
         );
     }
 
@@ -174,6 +187,28 @@ public class ProductService {
         product.setSubCategory(subCategory);
     }
 
+    private void saveImage(Product product, MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Cada archivo de imagen es obligatorio y no puede estar vacio");
+        }
+
+        String contentType = file.getContentType();
+        if (!"image/jpeg".equals(contentType) && !"image/png".equals(contentType)) {
+            throw new IllegalArgumentException("Solo se permiten imagenes JPG o PNG");
+        }
+
+        try {
+            Image image = new Image();
+            image.setImagen(Base64.getEncoder().encodeToString(file.getBytes()));
+            image.setContentType(contentType);
+            image.setProduct(product);
+            imageRepository.save(image);
+            product.getImages().add(image);
+        } catch (IOException exception) {
+            throw new IllegalStateException("No se pudo leer el archivo de imagen", exception);
+        }
+    }
+
     /**
      * Convierte una entidad {@code Product} a su DTO de respuesta.
      *
@@ -195,7 +230,10 @@ public class ProductService {
                 new ProductResponseDTO.categoryInfo(
                         product.getCategory().getId(),
                         product.getCategory().getName()
-                )
-        );
+                ),
+                product.getImages().stream()
+                        .map(Image::getImagen)
+                        .toList()
+            );
     }
 }
