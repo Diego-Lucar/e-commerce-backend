@@ -7,7 +7,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Tarea programada que expira los pedidos pendientes que superaron las 48
+ * Tarea programada que expira los pedidos pendientes que superaron las 6
  * horas sin ser gestionados.
  *
  * <p>

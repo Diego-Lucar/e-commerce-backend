@@ -42,17 +42,22 @@ public class ProductController {
     return ResponseEntity.status(HttpStatus.CREATED).body(response); // 201
   }
 
-  // consulta
   @GetMapping
-  public ResponseEntity<Page<ProductResponseDTO>> getAll(@PageableDefault(
+  public ResponseEntity<List<ProductResponseDTO>> getAll(){
+    List<ProductResponseDTO> response = productService.getAll();
+    return  ResponseEntity.ok(response);
+  }
+
+  /*@GetMapping ("/pageable")
+  public ResponseEntity<Page<ProductResponseDTO>> getAllWithPageable(@PageableDefault(
           page = 0 ,
           size = 5,
           sort = "name",
           direction = Sort.Direction.ASC
   ) Pageable pageable) {
-    Page<ProductResponseDTO> response = productService.getAll(pageable);
+    Page<ProductResponseDTO> response = productService.getAllWithPageable(pageable);
     return ResponseEntity.ok(response); // 200 OK
-  }
+  }*/
   @GetMapping("/{productId}/detail")
   public ResponseEntity<ProductDetailsResponseDTO> getDetailById(@PathVariable Integer productId){
     ProductDetailsResponseDTO response = productService.getDetailById(productId);
@@ -65,9 +70,9 @@ public class ProductController {
     return ResponseEntity.ok(response); // 200 ok
   }
 
-  @PutMapping("/{id}")
+  @PutMapping(value = "/{id}", consumes =  MediaType.MULTIPART_FORM_DATA_VALUE)
   public ResponseEntity<ProductResponseDTO> update(@PathVariable Integer id,
-      @Valid @RequestBody ProductRequestDTO request) {
+      @Valid @ModelAttribute ProductRequestDTO request) {
     ProductResponseDTO response = productService.update(id, request);
 
     return ResponseEntity.ok(response);

@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.imilla.ecommerce.ecommerce_backend.entity.Order;
 import com.imilla.ecommerce.ecommerce_backend.entity.OrderStatus;
+import org.springframework.data.jpa.repository.Query;
 
 public interface OrderRepository extends JpaRepository<Order, Integer> {
 
@@ -46,11 +47,6 @@ public interface OrderRepository extends JpaRepository<Order, Integer> {
      */
     List<Order> findByStatusAndExpiresAtBefore(OrderStatus status, LocalDateTime dateTime);
 
-    /**
-     * Verifica si un numero de pedido ya esta en uso.
-     *
-     * @param orderNumber numero de pedido a comprobar
-     * @return {@code true} si el numero ya existe
-     */
-    boolean existsByOrderNumber(String orderNumber);
+    @Query(value = "SELECT nextval('orden_seq')", nativeQuery = true)
+    Long nextSequenceValue();
 }

@@ -191,6 +191,7 @@ public class ProductVariantService {
         new ColorInfo(variant.getColor().getId(), variant.getColor().getName(), variant.getColor().getCodigoHex()),
         new SizeInfo(variant.getSize().getId(), variant.getSize().getName(), variant.getSize().getType()),
         variant.getStock(),
+        variant.getAvailableStock(),
         variant.getMinStock());
   }
 }
