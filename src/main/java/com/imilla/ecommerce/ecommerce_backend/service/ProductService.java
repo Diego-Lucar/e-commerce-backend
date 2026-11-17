@@ -5,7 +5,9 @@ import java.util.Base64;
 import java.util.List;
 
 import com.imilla.ecommerce.ecommerce_backend.dto.response.ProductDetailsResponseDTO;
+import com.imilla.ecommerce.ecommerce_backend.dto.response.ProductImageDTO;
 import com.imilla.ecommerce.ecommerce_backend.dto.response.ProductVariantResponseDTO;
+import com.imilla.ecommerce.ecommerce_backend.util.ImageValidator;
 import lombok.AllArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -51,10 +53,15 @@ public class ProductService {
         Category category = findCategoryOrException(request.categoryId());
         SubCategory subCategory = getSubCategory(request.subCategoryId(), category.getId());
 
+        List<MultipartFile> files = request.images();
+        if (files == null || files.isEmpty()) {
+            throw new IllegalArgumentException("Debes adjuntar al menos una imagen");
+        }
+
         var p = new Product();
         setAttributes(p, category, subCategory, request);
         Product savedProduct = productRepository.save(p);
-        for (MultipartFile file : request.images()) {
+        for (MultipartFile file : files) {
             saveImage(savedProduct, file);
         }
         return toResponse(savedProduct);
@@ -66,8 +73,18 @@ public class ProductService {
      * @return lista de productos existentes
      */
     @Transactional(readOnly = true)
-    public Page<ProductResponseDTO> getAll(Pageable pageable) {
+    public Page<ProductResponseDTO> getAllWithPageable(Pageable pageable) {
         return productRepository.findAll(pageable).map(this::toResponse);
+    }
+
+    /**
+     * Obtiene el catalogo completo ordenado por nombre.
+     *
+     * @return lista de productos con sus imagenes referenciadas
+     */
+    @Transactional(readOnly = true)
+    public List<ProductResponseDTO> getAll(){
+        return productRepository.findAllByOrderByNameAsc().stream().map(this::toResponse).toList();
     }
 
     /**
@@ -111,13 +128,18 @@ public class ProductService {
                         : null,
                 variants,
                 product.getImages().stream()
-                                    .map(Image::getImagen)
+                                    .map(this::toImageResponse)
                                     .toList()
         );
     }
 
     /**
      * Actualiza los datos de un producto existente.
+     *
+     * <p>
+     * Si la peticion incluye archivos de imagen se reemplazan todas las
+     * anteriores; si no incluye ninguno se conservan las actuales.
+     * </p>
      *
      * @param productId identificador del producto a actualizar
      * @param request   nuevos datos del producto
@@ -134,6 +156,15 @@ public class ProductService {
                 category.getId());
 
         setAttributes(product, category, subCategory, request);
+
+        List<MultipartFile> files = request.images();
+        if (files != null && !files.isEmpty()) {
+            product.getImages().clear();
+            for (MultipartFile file : files) {
+                saveImage(product, file);
+            }
+        }
+
         Product updatedProduct = productRepository.save(product);
         return toResponse(updatedProduct);
     }
@@ -154,17 +185,20 @@ public class ProductService {
 
     /**
      * Busca a una subCategoria y comprueba que pertenezca a la categoria seleccionada
+     *
+     * @param subCategoryId identificador de la subcategoria
+     * @param categoryId    identificador de la categoria a la que debe pertenecer
+     * @return la subcategoria encontrada, o {@code null} si no se indico una
+     * @throws ResourceNotFoundException si la subcategoria no existe o no pertenece
+     *                                  a la categoria seleccionada
      */
     private SubCategory getSubCategory(Integer subCategoryId, Integer categoryId) {
         if (subCategoryId == null) {
             return null;
         }
-        boolean belongsToCategory = subCategoryRepository.existsByAndCategoryId(subCategoryId, categoryId);
-        if (!belongsToCategory) {
-            throw new ResourceNotFoundException("La subcategoria no existe o no pertenece  la categoria seleccionada");
-        }
-        return subCategoryRepository.findById(subCategoryId).orElseThrow(
-                () -> new ResourceNotFoundException("Subcategoria no encontrada"));
+        return subCategoryRepository.findByIdAndCategoryId(subCategoryId, categoryId).orElseThrow(
+                () -> new ResourceNotFoundException(
+                        "La subcategoria no existe o no pertenece  la categoria seleccionada"));
     }
 
     private Product findProductOrException(Integer id) {
@@ -188,14 +222,7 @@ public class ProductService {
     }
 
     private void saveImage(Product product, MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw new IllegalArgumentException("Cada archivo de imagen es obligatorio y no puede estar vacio");
-        }
-
-        String contentType = file.getContentType();
-        if (!"image/jpeg".equals(contentType) && !"image/png".equals(contentType)) {
-            throw new IllegalArgumentException("Solo se permiten imagenes JPG o PNG");
-        }
+        String contentType = ImageValidator.validate(file);
 
         try {
             Image image = new Image();
@@ -207,6 +234,17 @@ public class ProductService {
         } catch (IOException exception) {
             throw new IllegalStateException("No se pudo leer el archivo de imagen", exception);
         }
+    }
+
+    /**
+     * Convierte una entidad {@code Image} en la referencia publica que viaja en
+     * los DTOs de producto.
+     *
+     * @param image entidad a convertir
+     * @return referencia con identificador y tipo MIME, sin el base64
+     */
+    private ProductImageDTO toImageResponse(Image image) {
+        return new ProductImageDTO(image.getId(), image.getContentType());
     }
 
     /**
@@ -232,7 +270,7 @@ public class ProductService {
                         product.getCategory().getName()
                 ),
                 product.getImages().stream()
-                        .map(Image::getImagen)
+                        .map(this::toImageResponse)
                         .toList()
             );
     }
