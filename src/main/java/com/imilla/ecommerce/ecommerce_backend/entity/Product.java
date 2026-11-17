@@ -37,6 +37,11 @@ public class Product {
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL)
     private List<ProductVariant> variants;
 
-    @OneToMany(mappedBy = "product", cascade = CascadeType.ALL)
+    /**
+     * Imagenes del producto. Se ordenan por identificador para que la primera
+     * sea siempre la imagen principal (miniatura) en el catalogo.
+     */
+    @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id ASC")
     private List<Image> images = new ArrayList<>();
 }

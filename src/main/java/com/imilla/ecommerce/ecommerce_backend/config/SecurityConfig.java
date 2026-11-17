@@ -153,6 +153,7 @@ public class SecurityConfig {
                         // suyos; el email del titular lo resuelve el servicio desde el
                         // token. La gestion completa (listar todos, historial y cambio
                         // de estado) es exclusiva de administracion.
+                        .requestMatchers(HttpMethod.POST,"/api/orders/preview").permitAll()
                         .requestMatchers("/api/orders/**")
                         .authenticated()
                         .requestMatchers("/api/admin/orders/**")

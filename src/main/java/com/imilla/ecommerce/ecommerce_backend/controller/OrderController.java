@@ -1,6 +1,8 @@
 package com.imilla.ecommerce.ecommerce_backend.controller;
 
 import com.imilla.ecommerce.ecommerce_backend.dto.request.OrderCreateRequestDTO;
+import com.imilla.ecommerce.ecommerce_backend.dto.request.OrderPreviewRequestDTO;
+import com.imilla.ecommerce.ecommerce_backend.dto.response.OrderPreviewResponseDTO;
 import com.imilla.ecommerce.ecommerce_backend.dto.response.OrderResponseDTO;
 import com.imilla.ecommerce.ecommerce_backend.entity.User;
 import com.imilla.ecommerce.ecommerce_backend.service.OrderService;
@@ -48,6 +50,11 @@ public class OrderController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response); // 201
     }
 
+    @PostMapping("/preview")
+    public ResponseEntity<OrderPreviewResponseDTO> preview(@Valid @RequestBody OrderPreviewRequestDTO request){
+        return ResponseEntity.ok(orderService.previewOrder(request.orderItems()));
+    }
+
     /**
      * Devuelve los pedidos del usuario autenticado, del mas reciente al mas
      * antiguo.
@@ -82,5 +89,4 @@ public class OrderController {
                                                            @PathVariable Integer orderId) {
         return ResponseEntity.ok(orderService.getMyOrderById(user.getEmail(), orderId));
     }
-
 }

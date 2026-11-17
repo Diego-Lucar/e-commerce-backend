@@ -3,6 +3,8 @@ package com.imilla.ecommerce.ecommerce_backend.exception;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -59,6 +61,48 @@ public class GlobalExceptionHandler {
                         EmailAlreadyExistsException exception) {
                 return ResponseEntity.status(HttpStatus.CONFLICT)
                                 .body(new NotFoundResponse(exception.getMessage()));
+        }
+
+        /**
+         * Convierte un conflicto de concurrencia en una respuesta HTTP 409 legible.
+         *
+         * <p>
+         * Ocurre cuando dos operaciones intentan modificar a la vez la misma
+         * variante de producto, por ejemplo dos checkouts compitiendo por la
+         * ultima unidad disponible. El bloqueo optimista evita el overselling;
+         * este handler traduce el conflicto a un 409 en lugar de un 500 para que
+         * Angular pueda reintentar o refrescar la disponibilidad.
+         * </p>
+         *
+         * @param exception excepcion producida por un conflicto de version
+         * @return respuesta HTTP 409 con el mensaje del conflicto
+         */
+        @ExceptionHandler(OptimisticLockingFailureException.class)
+        public ResponseEntity<ErrorResponse> handleOptimisticLock(
+                        OptimisticLockingFailureException exception) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                                .body(new ErrorResponse(
+                                                "El stock o el estado del pedido cambio mientras se procesaba la solicitud. Vuelve a intentarlo."));
+        }
+
+        /**
+         * Convierte una violacion de integridad de datos en una respuesta HTTP 409 legible.
+         *
+         * <p>
+         * Cubre duplicados por restricciones {@code unique} y referencias que ya
+         * no existen. No expone el detalle tecnico de la base de datos al
+         * cliente.
+         * </p>
+         *
+         * @param exception excepcion producida por una restriccion de la base de datos
+         * @return respuesta HTTP 409 con el mensaje del conflicto
+         */
+        @ExceptionHandler(DataIntegrityViolationException.class)
+        public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(
+                        DataIntegrityViolationException exception) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                                .body(new ErrorResponse(
+                                                "No se pudo completar la operacion por un conflicto de datos. Vuelve a intentarlo."));
         }
 
         /**
