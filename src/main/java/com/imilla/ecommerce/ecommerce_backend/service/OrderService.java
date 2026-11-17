@@ -5,10 +5,9 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
+import com.imilla.ecommerce.ecommerce_backend.dto.response.OrderPreviewResponseDTO;
 import com.imilla.ecommerce.ecommerce_backend.entity.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -188,6 +187,102 @@ public class OrderService {
     @Transactional(readOnly = true)
     public OrderResponseDTO getById(Integer orderId) {
         return toOrderResponse(findOrderOrException(orderId));
+    }
+
+    @Transactional(readOnly = true)
+    public OrderPreviewResponseDTO previewOrder(List<OrderItemRequestDTO> items) {
+        Map<Integer, Integer> normalizado = normalizarItems(items);
+
+        List<OrderPreviewResponseDTO.PreviewLineDTO> lineas = new ArrayList<>();
+        List<String> mensajes = new ArrayList<>();
+        BigDecimal total = BigDecimal.ZERO;
+        boolean valid = true;
+
+        for (Map.Entry<Integer, Integer> entry : normalizado.entrySet()) {
+            Integer variantId = entry.getKey();
+            Integer quantity = entry.getValue();
+
+            Optional<ProductVariant> opt = productVariantRepository.findById(variantId);
+            if (opt.isEmpty()) {
+                valid = false;
+                String msg = "Producto con variante " + variantId + " ya no esta disponible";
+                mensajes.add(msg);
+                lineas.add(new OrderPreviewResponseDTO.PreviewLineDTO(
+                        variantId,
+                        "Producto no disponible",
+                        "-", "-",
+                        BigDecimal.ZERO,
+                        quantity,
+                        0,
+                        BigDecimal.ZERO,
+                        false,
+                        msg
+                ));
+                continue;
+            }
+
+            ProductVariant variant = opt.get();
+            int availableStock = variant.getAvailableStock();
+            boolean available = quantity <= availableStock;
+            BigDecimal unitPrice = variant.getProduct().getPrice();
+            BigDecimal subtotal = unitPrice.multiply(BigDecimal.valueOf(quantity));
+
+            if (!available) {
+                valid = false;
+                String msg = "Solo quedan " + availableStock + " unidades de "
+                        + variant.getProduct().getName()
+                        + " " + variant.getColor().getName()
+                        + "/" + variant.getSize().getName();
+                mensajes.add(msg);
+                lineas.add(new OrderPreviewResponseDTO.PreviewLineDTO(
+                        variantId,
+                        variant.getProduct().getName(),
+                        variant.getColor().getName(),
+                        variant.getSize().getName(),
+                        unitPrice,
+                        quantity,
+                        availableStock,
+                        subtotal,
+                        false,
+                        msg
+                ));
+                continue;
+            }
+
+            lineas.add(new OrderPreviewResponseDTO.PreviewLineDTO(
+                    variantId,
+                    variant.getProduct().getName(),
+                    variant.getColor().getName(),
+                    variant.getSize().getName(),
+                    unitPrice,
+                    quantity,
+                    availableStock,
+                    subtotal,
+                    true,
+                    null
+            ));
+            total = total.add(subtotal);
+        }
+        return new OrderPreviewResponseDTO(valid, lineas, total, mensajes);
+    }
+
+
+    /**
+     * Agrupa los items por variantId sumando cantidades
+     * Mantiene el orden de primera aparición.
+     *
+     * @param items lista original (puede tener variantIds duplicados)
+     * @return mapa LinkedHashMap: variantId → cantidad total
+     */
+    private Map<Integer, Integer> normalizarItems(List<OrderItemRequestDTO> items) {
+        Map<Integer, Integer> agrupado = new LinkedHashMap<>();
+        for (OrderItemRequestDTO item : items) {
+            if (item.quantity() == null || item.quantity() <= 0) {
+                throw new IllegalArgumentException("Cantidad invalida para la variante: " + item.variantId());
+            }
+            agrupado.merge(item.variantId(), item.quantity(), Integer::sum);
+        }
+        return agrupado;
     }
 
 
@@ -456,20 +551,20 @@ public class OrderService {
         order.setDeliveryStreet(address.getStreetAddress());
 
         BigDecimal total = BigDecimal.ZERO;
-        for (OrderItemRequestDTO itemRequest : request.orderItems()) {
-            ProductVariant variant = findVariantOrException(itemRequest.variantId());
-            //reserva unidades sin descontar el stock real
-            reserveStock(variant, itemRequest.quantity());
-
+        for (Map.Entry<Integer,Integer> entry :  normalizarItems(request.orderItems()).entrySet()){
+            Integer variantId = entry.getKey();
+            Integer quantity = entry.getValue();
+            ProductVariant variant = findVariantOrException(variantId);
+            reserveStock(variant,quantity);
             OrderItem item = new OrderItem();
             item.setVariant(variant);
             item.setProductName(variant.getProduct().getName());
             item.setColorName(variant.getColor().getName());
             item.setSizeName(variant.getSize().getName());
             item.setUnitPrice(variant.getProduct().getPrice());
-            item.setQuantity(itemRequest.quantity());
+            item.setQuantity(quantity);
             item.setSubtotal(variant.getProduct().getPrice()
-                    .multiply(BigDecimal.valueOf(itemRequest.quantity())));
+                    .multiply(BigDecimal.valueOf(quantity)));
             order.addItem(item);
             total = total.add(item.getSubtotal());
         }
