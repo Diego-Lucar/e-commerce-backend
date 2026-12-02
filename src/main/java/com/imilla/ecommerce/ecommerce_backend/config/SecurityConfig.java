@@ -164,7 +164,8 @@ public class SecurityConfig {
                         .authenticated()
                         .requestMatchers("/api/users/**")
                         .hasRole("ADMIN")
-
+                        .requestMatchers("/api/admin/dashboard/**")
+                        .hasRole("ADMIN")
                         // Ninguna ruta nueva queda expuesta por defecto.
                         .anyRequest()
                         .denyAll())
