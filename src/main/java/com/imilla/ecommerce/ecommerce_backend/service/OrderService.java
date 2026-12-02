@@ -298,6 +298,9 @@ public class OrderService {
         assertValidTransition(previo, newStatus);
         applyStockEffect(order, previo, newStatus);
         order.setStatus(newStatus);
+        if (newStatus == OrderStatus.TERMINADO) {
+            order.setCompletedAt(LocalDateTime.now());
+        }
     }
 
     /**
@@ -475,6 +478,7 @@ public class OrderService {
                 order.getTotal(),
                 order.getCreatedAt(),
                 order.getExpiresAt(),
+                order.getCompletedAt(),
                 new CustomerInfo(
                         order.getCustomerName(),
                         order.getCustomerPhone(),

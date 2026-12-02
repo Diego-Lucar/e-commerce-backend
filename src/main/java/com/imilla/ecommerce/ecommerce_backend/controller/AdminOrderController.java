@@ -3,13 +3,7 @@ package com.imilla.ecommerce.ecommerce_backend.controller;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import com.imilla.ecommerce.ecommerce_backend.dto.request.OrderStatusUpdateRequestDTO;
 import com.imilla.ecommerce.ecommerce_backend.dto.response.OrderResponseDTO;
@@ -82,7 +76,7 @@ public class AdminOrderController {
      * @param request estado destino
      * @return pedido actualizado con 200, o 400 si la transicion no esta permitida
      */
-    @PutMapping("/{orderId}/status")
+    @PatchMapping("/{orderId}/status")
     public ResponseEntity<OrderResponseDTO> updateStatus(@PathVariable Integer orderId,
             @Valid @RequestBody OrderStatusUpdateRequestDTO request) {
         return ResponseEntity.ok(orderService.changeStatus(orderId, request.status()));

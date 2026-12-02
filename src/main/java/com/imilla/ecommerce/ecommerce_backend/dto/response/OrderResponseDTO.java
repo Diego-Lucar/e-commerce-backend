@@ -33,6 +33,7 @@ public record OrderResponseDTO(
         BigDecimal total,
         LocalDateTime createdAt,
         LocalDateTime expiresAt,
+        LocalDateTime completedAt,
         CustomerInfo customer,
         DeliveryInfo delivery,
         List<OrderItemResponseDTO> items,
