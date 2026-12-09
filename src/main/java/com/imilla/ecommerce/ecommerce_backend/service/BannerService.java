@@ -1,8 +1,6 @@
 package com.imilla.ecommerce.ecommerce_backend.service;
 
 import java.io.IOException;
-import java.util.Arrays;
-import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -29,43 +27,19 @@ public class BannerService {
 
     @Transactional
     public BannerResponseDTO upload(BannerRequestDTO request) {
-
         if (request == null || request.file() == null || request.file().isEmpty()) {
             throw new IllegalArgumentException("La imagen del banner es obligatoria y no puede estar vacía");
         }
 
-        MultipartFile file = request.file();
-
-        List<String> extensions = Arrays.asList("jpg", "jpeg", "png", "webp");
-        String originalFilename = file.getOriginalFilename();
-        int lastDot = originalFilename == null ? -1 : originalFilename.lastIndexOf('.');
-        String extension = lastDot < 0
-                ? ""
-                : originalFilename.substring(lastDot + 1).toLowerCase(Locale.ROOT);
-
-        if (!extensions.contains(extension)) {
-            throw new IllegalArgumentException("Extension no permitida");
-        }
-
         try {
-            Map<String, Object> resultUpload = cloudinary.uploader().upload(
-                    file.getBytes(),
-                    ObjectUtils.asMap("folder", "library", "resource_type", "image"));
-            Object secureUrl = resultUpload.get("secure_url");
-            if (secureUrl == null) {
-                throw new IllegalStateException("Cloudinary no devolvio la URL de la imagen");
-            }
-
             Banner banner = new Banner();
-            banner.setContentType(file.getContentType() == null
-                    ? "image/" + ("jpg".equals(extension) || "jpeg".equals(extension) ? "jpeg" : extension)
-                    : file.getContentType());
-            banner.setBanner(secureUrl.toString());
+            banner.setBanner(uploadImage(request.file()));
+            banner.setMobileBanner(uploadOptionalImage(request.mobileFile()));
+            banner.setContentType(contentType(request.file()));
             banner.setActive(true);
-            Banner savedBanner = bannerRepository.save(banner);
-            return toResponse(savedBanner);
+            return toResponse(bannerRepository.save(banner));
         } catch (IOException e) {
-            throw new IllegalStateException("No se pudo leer la imagen del banner", e);
+            throw new IllegalStateException("No se pudieron leer las imágenes del banner", e);
         }
     }
 
@@ -84,49 +58,31 @@ public class BannerService {
     @Transactional
     public BannerResponseDTO update(Integer id, BannerRequestDTO request) {
         Banner banner = findOrException(id);
-        if (request == null || request.file() == null || request.file().isEmpty()) {
-            throw new IllegalArgumentException("La imagen del banner es obligatoria y no puede estar vacía");
-        }
-
-        MultipartFile file = request.file();
-        String originalFilename = file.getOriginalFilename();
-        int lastDot = originalFilename == null ? -1 : originalFilename.lastIndexOf('.');
-        String extension = lastDot < 0
-                ? ""
-                : originalFilename.substring(lastDot + 1).toLowerCase(Locale.ROOT);
-
-        if (!Arrays.asList("jpg", "jpeg", "png", "webp").contains(extension)) {
-            throw new IllegalArgumentException("Extension no permitida");
+        boolean hasDesktopImage = request != null && request.file() != null && !request.file().isEmpty();
+        boolean hasMobileImage = request != null && request.mobileFile() != null && !request.mobileFile().isEmpty();
+        if (!hasDesktopImage && !hasMobileImage) {
+            throw new IllegalArgumentException("Selecciona una imagen para actualizar el banner");
         }
 
         try {
-            Map<String, Object> resultUpload = cloudinary.uploader().upload(
-                    file.getBytes(),
-                    ObjectUtils.asMap("folder", "library", "resource_type", "image"));
-            Object secureUrl = resultUpload.get("secure_url");
-            if (secureUrl == null) {
-                throw new IllegalStateException("Cloudinary no devolvio la URL de la imagen");
+            if (hasDesktopImage) {
+                banner.setBanner(uploadImage(request.file()));
+                banner.setContentType(contentType(request.file()));
             }
-
-            String contentType = file.getContentType();
-            banner.setBanner(secureUrl.toString());
-            banner.setContentType(contentType == null
-                    ? "image/" + ("jpg".equals(extension) || "jpeg".equals(extension) ? "jpeg" : extension)
-                    : contentType);
-            Banner savedBanner = bannerRepository.save(banner);
-            return toResponse(savedBanner);
+            if (hasMobileImage) {
+                banner.setMobileBanner(uploadImage(request.mobileFile()));
+            }
+            return toResponse(bannerRepository.save(banner));
         } catch (IOException e) {
-            throw new IllegalStateException("No se pudo leer el archivo de la imagen del banner", e);
+            throw new IllegalStateException("No se pudieron leer las imágenes del banner", e);
         }
     }
 
-    // Busca el banner por id para cambiar su estado
     @Transactional
     public BannerResponseDTO updateActive(Integer id, boolean active) {
         Banner banner = findOrException(id);
         banner.setActive(active);
-        Banner savedBanner = bannerRepository.save(banner);
-        return toResponse(savedBanner);
+        return toResponse(bannerRepository.save(banner));
     }
 
     @Transactional
@@ -135,21 +91,46 @@ public class BannerService {
         bannerRepository.delete(banner);
     }
 
-    //METODOS AUXILIARES
+    private Banner findOrException(Integer id) {
+        return bannerRepository.findById(id).orElseThrow(
+                () -> new ResourceNotFoundException("banner no encontrado"));
+    }
 
-    private Banner findOrException(Integer id){
-      return bannerRepository.findById(id).orElseThrow(
-              () -> new ResourceNotFoundException("banner no encontrado")
-      );
+    private String uploadOptionalImage(MultipartFile file) throws IOException {
+        return file == null || file.isEmpty() ? null : uploadImage(file);
+    }
+
+    private String uploadImage(MultipartFile file) throws IOException {
+        String originalFilename = file.getOriginalFilename();
+        int lastDot = originalFilename == null ? -1 : originalFilename.lastIndexOf('.');
+        String extension = lastDot < 0 ? "" : originalFilename.substring(lastDot + 1).toLowerCase(Locale.ROOT);
+        if (!List.of("jpg", "jpeg", "png", "webp").contains(extension)) {
+            throw new IllegalArgumentException("Extension no permitida");
+        }
+
+        Map<String, Object> resultUpload = cloudinary.uploader().upload(
+                file.getBytes(), ObjectUtils.asMap("folder", "library", "resource_type", "image"));
+        Object secureUrl = resultUpload.get("secure_url");
+        if (secureUrl == null) {
+            throw new IllegalStateException("Cloudinary no devolvio la URL de la imagen");
+        }
+        return secureUrl.toString();
+    }
+
+    private String contentType(MultipartFile file) {
+        if (file.getContentType() != null) return file.getContentType();
+        String filename = file.getOriginalFilename();
+        int lastDot = filename == null ? -1 : filename.lastIndexOf('.');
+        String extension = lastDot < 0 ? "" : filename.substring(lastDot + 1).toLowerCase(Locale.ROOT);
+        return "image/" + ("jpg".equals(extension) || "jpeg".equals(extension) ? "jpeg" : extension);
     }
 
     private BannerResponseDTO toResponse(Banner banner) {
         return new BannerResponseDTO(
                 banner.getId(),
                 banner.getBanner(),
+                banner.getMobileBanner(),
                 banner.getContentType(),
                 banner.getActive());
-
     }
-
 }
