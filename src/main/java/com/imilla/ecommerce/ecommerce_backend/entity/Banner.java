@@ -23,5 +23,8 @@ public class Banner {
   @Column(nullable = false)
   private String contentType;
 
+  @Column(columnDefinition = "text")
+  private String mobileBanner;
+
   private Boolean active;
 }
